@@ -29,18 +29,18 @@ depends: []
 struct WebotsHostGimbalTarget
 {
   float rol{0.0f};  ///< 绕枪管轴的角，两轴云台不用 / About the barrel, unused
-  float pit{0.0f};  ///< 俯仰命令，向上为正，单位 rad
-  ///< Elevation command, positive up, in rad
+  float pit{0.0f};  ///< 俯仰命令（标准 FLU，抬头为负、低头为正），单位 rad
+  ///< Pitch command (strict FLU: nose-up negative, nose-down positive), in rad
   float yaw{0.0f};  ///< yaw 命令，单位 rad
   ///< Yaw command in rad
   float rol_dot{0.0f};  ///< 不用 / Unused
-  float pit_dot{0.0f};  ///< 俯仰速度前馈，单位 rad/s
-  ///< Elevation velocity feedforward in rad/s
+  float pit_dot{0.0f};  ///< 俯仰速度前馈（标准 FLU，低头为正），单位 rad/s
+  ///< Pitch velocity feedforward (strict FLU, nose-down positive) in rad/s
   float yaw_dot{0.0f};  ///< yaw 速度前馈，单位 rad/s
   ///< Yaw velocity feedforward in rad/s
   float rol_ddot{0.0f};  ///< 不用 / Unused
-  float pit_ddot{0.0f};  ///< 俯仰加速度前馈，单位 rad/s^2
-  ///< Elevation acceleration feedforward in rad/s^2
+  float pit_ddot{0.0f};  ///< 俯仰加速度前馈（标准 FLU，低头为正），单位 rad/s^2
+  ///< Pitch acceleration feedforward (strict FLU, nose-down positive) in rad/s^2
   float yaw_ddot{0.0f};  ///< yaw 加速度前馈，单位 rad/s^2
   ///< Yaw acceleration feedforward in rad/s^2
 };
@@ -131,7 +131,7 @@ class WebotsGimbal
   static constexpr const char* MOTOR_NAMES[2] = {
       "target_motor_pitch",
       "target_motor_yaw"};  ///< Webots world 中的 pitch/yaw 电机名。
-  static constexpr float PITCH_TORQUE_SIGN = -1.0f;  ///< pitch 力矩方向标定。
+  static constexpr float PITCH_TORQUE_SIGN = 1.0f;   ///< pitch 力矩方向标定。
   static constexpr float YAW_TORQUE_SIGN = 1.0f;     ///< yaw 力矩方向标定。
   static constexpr float PITCH_COULOMB_TORQUE =
       0.0008f;  ///< pitch 库伦摩擦补偿幅值，单位 Nm。
@@ -365,7 +365,7 @@ class WebotsGimbal
     std::memcpy(gyro.data(), data.addr_, sizeof(gyro));
 
     std::lock_guard<std::mutex> lock(state_mutex_);
-    feedback_.pitch_rate = gyro[0];
+    feedback_.pitch_rate = -gyro[0];
     feedback_.yaw_rate = gyro[2];
     feedback_.has_gyro = true;
   }
@@ -382,21 +382,22 @@ class WebotsGimbal
     }
 
     const auto rotation = *static_cast<const LibXR::Quaternion<float>*>(data.addr_);
-    // 反馈取枪管（机体 +y）方向的 yaw 与俯仰。DevC 的 Gimbal 在 x 前、y 左、z 上系里按
-    // ZYX 欧拉角控制 yaw 和中间的 pitch，绕枪管的横滚不受控，控制的正是这两个角；底盘倾斜时
-    // 若取本系 ZYX 欧拉角的 roll 作俯仰，会把绕枪管的转动混进来。
-    // The feedback is the yaw and elevation of the barrel (body +y). DevC's Gimbal controls
-    // the yaw and the middle pitch of the ZYX Euler angles in its x-forward, y-left, z-up
-    // frame, leaving the roll about the barrel free, so these are the angles it controls;
-    // taking the roll of this frame's ZYX angles as the elevation mixes in the rotation
-    // about the barrel when the chassis tilts.
+    // 反馈取枪管（机体 +y）方向的 yaw 与俯仰（按团队标准 FLU：抬头为负、低头为正）。
+    // DevC 的 Gimbal 在 x 前、y 左、z 上系里按 ZYX 欧拉角控制 yaw 和中间的 pitch，绕枪管
+    // 的横滚不受控，控制的正是这两个角；底盘倾斜时若取本系 ZYX 欧拉角的 roll 作俯仰，会
+    // 把绕枪管的转动混进来。
+    // The feedback is the yaw and FLU pitch (nose-up negative) of the barrel (body +y).
+    // DevC's Gimbal controls the yaw and the middle pitch of the ZYX Euler angles in its
+    // x-forward, y-left, z-up frame, leaving the roll about the barrel free, so these are
+    // the angles it controls; taking the roll of this frame's ZYX angles as the pitch
+    // mixes in the rotation about the barrel when the chassis tilts.
     const float w = rotation.w(), x = rotation.x(), y = rotation.y(), z = rotation.z();
     const float dx = 2.0f * (x * y - w * z);
     const float dy = 1.0f - 2.0f * (x * x + z * z);
     const float dz = 2.0f * (y * z + w * x);
 
     std::lock_guard<std::mutex> lock(state_mutex_);
-    feedback_.pitch = std::atan2(dz, std::hypot(dx, dy));
+    feedback_.pitch = -std::atan2(dz, std::hypot(dx, dy));
     feedback_.yaw = LimitRad(std::atan2(-dx, dy) + YAW_SENSOR_TO_COMMAND_OFFSET_RAD);
     feedback_.has_rotation = true;
   }

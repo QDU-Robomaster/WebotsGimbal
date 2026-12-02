@@ -60,15 +60,15 @@ The Module consumes only the latest Topic values, and the PIDs and the Webots mo
 
 姿态 Topic 是 WebotsCamera 发布的云台 IMU 姿态。云台命令使用右手系，`x` 向右、`y` 向前、`z` 向上；yaw 以前向为 0、左转为正。
 
-`host/target_euler` 使用 DevC HostData 字段名，按团队坐标系规范：`pit` 是俯仰（向上为正），`yaw` 是偏航，`rol` 恒为 0。反馈取枪管（机体 `+y`）方向的 yaw 与俯仰，与 DevC Gimbal 控制的量一致：DevC 在 x 前、y 左、z 上系里按 ZYX 欧拉角控制 yaw 和中间的 pitch，绕枪管的横滚不受控，所以底盘倾斜时枪管仍指向命令方向。
+`host/target_euler` 使用 DevC HostData 字段名，按团队坐标系规范：`pit` 遵循标准 FLU 右手系（抬头为负、低头为正），`yaw` 是偏航，`rol` 恒为 0。反馈取枪管（机体 `+y`）方向的 yaw 与俯仰，与 DevC Gimbal 控制的量一致：DevC 在 x 前、y 左、z 上系里按 ZYX 欧拉角控制 yaw 和中间的 pitch，绕枪管的横滚不受控，所以底盘倾斜时枪管仍指向命令方向。
 
-Webots world 中 pitch HingeJoint 的正方向使相机低头，而公开命令的 `+pit` 表示抬头，因此控制器在写 pitch 电机力矩时取反；yaw 轴与公开命令同号。取反用于匹配 Webots 关节轴方向，`host/target_euler` 的语义保持不变。
+Webots world 中 pitch HingeJoint 的正方向使相机低头，与公开命令的 `+pit`（标准 FLU 低头为正）同号；yaw 轴与公开命令同号。写两轴电机力矩时直接同号输出。
 
 The attitude Topic is the gimbal IMU attitude published by WebotsCamera. The gimbal command uses a right-handed frame with `x` to the right, `y` forward and `z` up; yaw is 0 at the front and positive to the left.
 
-`host/target_euler` uses the DevC HostData field names, following the team coordinate-system standard: `pit` is the elevation (positive up), `yaw` the yaw and `rol` is always 0. The feedback is the yaw and elevation of the barrel (body `+y`) direction, the quantities DevC's Gimbal controls: DevC controls the yaw and the middle pitch of the ZYX Euler angles in its x-forward, y-left, z-up frame and leaves the roll about the barrel free, so the barrel still points along the command when the chassis tilts.
+`host/target_euler` uses the DevC HostData field names, following the team coordinate-system standard: `pit` follows strict FLU (nose-up negative, nose-down positive), `yaw` is the yaw and `rol` is always 0. The feedback is the yaw and FLU pitch of the barrel (body `+y`) direction, the quantities DevC's Gimbal controls: DevC controls the yaw and the middle pitch of the ZYX Euler angles in its x-forward, y-left, z-up frame and leaves the roll about the barrel free, so the barrel still points along the command when the chassis tilts.
 
-The positive direction of the pitch HingeJoint in the Webots world pitches the camera down, while `+pit` of the public command means pitching up, so the controller negates the pitch motor torque when writing it; the yaw axis has the same sign as the public command. The negation matches the Webots joint axis direction, and the semantics of `host/target_euler` stay unchanged.
+The positive direction of the pitch HingeJoint in the Webots world pitches the camera down, matching `+pit` of the public command (strict FLU nose-down positive), and the yaw axis matches the public command. Both motor torques are written with the same sign directly.
 
 ## 4. 日志 / Log
 
